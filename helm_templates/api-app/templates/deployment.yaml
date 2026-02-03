@@ -1,0 +1,171 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "api-app.fullname" . }}
+  labels:
+    ava.collabera.com/name: {{ .Chart.Name }}
+    ava.collabera.com/version: {{ .Values.image.tag | quote }}
+    {{- include "api-app.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "api-app.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        ava.collabera.com/name: {{ .Chart.Name }}
+        ava.collabera.com/version: {{ .Values.image.tag | quote }}
+        {{- include "api-app.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "api-app.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+           - name: ENABLE_SESSION
+             valueFrom:
+               configMapKeyRef:
+                 name: aava-config
+                 key: enable_session  
+           - name: ENABLE_REDIS
+             valueFrom:
+               configMapKeyRef:
+                 name: aava-config
+                 key: enable_redis            
+           - name: APP_CONFIG_BASE_URL
+             valueFrom:
+               configMapKeyRef:
+                 name: aava-config
+                 key: app_config_base_url
+           - name: JWT_SECURITY_ENABLE
+             valueFrom:
+               configMapKeyRef:
+                 name: aava-config
+                 key: jwt_security_enable
+           - name: APPLICATIONINSIGHTS_CONNECTION_STRING
+             valueFrom:
+               configMapKeyRef:
+                 name: aava-config
+                 key: applicationinsights_connection_string 
+           - name: APPLICATIONINSIGHTS_ROLE_NAME
+             valueFrom:
+               configMapKeyRef:
+                 name: aava-config
+                 key: applicationinsights_agents_role         
+         # volumeMounts:
+         #   - mountPath: /mnt/secrets-store
+         #     name: secrets-store
+          #    readOnly: true
+          #env:
+           # - name: AWS_REGION
+            #  valueFrom:
+             #   configMapKeyRef:
+              #    name: da-config
+               #   key: platform.aws_region
+            #- name: AZURE_CLIENT_ID
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.clientid                   
+            #- name: WEBSITES_PORT
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.websites_port
+            #- name: ROOT_LOG_LEVEL
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.root_log_level
+            #- name: APPLICATION_LOG_LEVEL
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.application_log_level
+            #- name: DB_USER
+             # valueFrom:
+              #  secretKeyRef:
+               #   name: "{{ .Release.Name }}-{{ .Values.secretProviderClass }}"
+                #  key: avaplus-da-sec-postgres-db-user-aad
+            #- name: AZURE_KEYVAULT_URL
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.azure_keyvault_url
+            #- name: AZURE_CLIENT_ID
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.azure_client_id
+            #- name: AZURE_TENANT_ID
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.azure_tenent_id
+            #- name: AZURE_CLIENT_SECRET
+             # valueFrom:
+              #  configMapKeyRef:
+               #   name: da-config
+                #  key: platform.azure_client_secret                   
+            #- name: AWS_ACCESS_KEY_ID
+             # valueFrom:
+              #  secretKeyRef:
+               #   name: "{{ .Release.Name }}-{{ .Values.secretProviderClass }}"
+                #  key: avaplus-da-sec-aws-access-key-id
+            #- name: AWS_SECRET_ACCESS_KEY
+             # valueFrom:
+              #  secretKeyRef:
+               #   name: "{{ .Release.Name }}-{{ .Values.secretProviderClass }}"
+                #  key: avaplus-da-sec-aws-secret-key-id
+          ports:
+            - name: http
+              containerPort: {{ .Values.pod.containerPort }}
+              protocol: TCP
+          {{- if .Values.pod.healthcheck.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.pod.healthcheck.path }}
+              port: http
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.pod.healthcheck.path }}
+              port: http
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}     
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      #volumes:
+       # - name: secrets-store
+        #  csi:
+         #   driver: secrets-store.csi.k8s.io
+          #  readOnly: true
+           # volumeAttributes:
+            #  secretProviderClass: "{{ .Release.Name }}-{{ .Values.secretProviderClass }}"  # Reference to the SecretProviderClass
+

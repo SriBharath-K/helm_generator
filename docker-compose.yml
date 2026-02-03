@@ -1,0 +1,14 @@
+version: '3.8'
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - '8000:8000'
+    environment:
+      - PYTHONUNBUFFERED=1
+    # optional: mount backend for live development; keep read-only to avoid accidental changes
+    volumes:
+      - ./backend:/app/backend:ro
+

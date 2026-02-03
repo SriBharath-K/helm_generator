@@ -1,0 +1,110 @@
+{{- if .Values.ingress.enabled -}}
+{{- $fullName := include "api-app.fullname" . -}}
+{{- $svcPort := .Values.service.port -}}
+{{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
+  {{- if not (hasKey .Values.ingress.annotations "kubernetes.io/ingress.class") }}
+  {{- $_ := set .Values.ingress.annotations "kubernetes.io/ingress.class" .Values.ingress.className}}
+  {{- end }}
+{{- end }}
+{{- if semverCompare ">=1.19-0" .Capabilities.KubeVersion.GitVersion -}}
+apiVersion: networking.k8s.io/v1
+{{- else if semverCompare ">=1.14-0" .Capabilities.KubeVersion.GitVersion -}}
+apiVersion: networking.k8s.io/v1beta1
+{{- else -}}
+apiVersion: extensions/v1beta1
+{{- end }}
+kind: Ingress
+metadata:
+  name: {{ $fullName }}
+  labels:
+    {{- include "api-app.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.auto }}
+  {{- $appEnvironment := .Values.app.environment -}}
+  {{- $appDomain := .Values.app.domain -}}
+  {{- $appType := .Values.app.type -}}
+  {{- $appFullName := include "api-app.fullname" . -}}
+  {{- $appSvcPort := .Values.service.port -}}
+  {{- $appIngressClass := "aava-ingress-nginx" -}}
+  {{- $appFqdnHost := printf "%s.%s" $appEnvironment $appDomain -}}
+  {{- if eq "api" $appType -}}
+  {{- $appIngressClass = "aava-ingress-nginx" -}}
+  {{- $appFqdnHost = printf "%s.%s" $appEnvironment $appDomain -}}
+  {{- end -}}
+  {{- if eq "avateam.io" $appDomain }}
+  ingressClassName: {{ $appIngressClass | quote }}
+  tls:
+    - hosts:
+        - {{ $appFqdnHost | quote }}
+      secretName: tls-avateam-io
+  {{- else }}
+  ingressClassName: {{ $appIngressClass | quote }}
+  tls:
+    - hosts:
+        - {{ $appFqdnHost | quote }}
+      secretName: tls-avateam-io
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ $appFqdnHost | quote }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ .path }}
+            {{- if and .pathType (semverCompare ">=1.18-0" $.Capabilities.KubeVersion.GitVersion) }}
+            pathType: {{ .pathType }}
+            {{- end }}
+            backend:
+              {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+              service:
+                name: {{ $appFullName }}
+                port:
+                  number: {{ $appSvcPort }}
+              {{- else }}
+              serviceName: {{ $appFullName }}
+              servicePort: {{ $appSvcPort }}
+              {{- end }}
+          {{- end }}
+    {{- end }}
+  {{- else }}
+  {{- if and .Values.ingress.className (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion) }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    {{- range .Values.ingress.tls }}
+    - hosts:
+        {{- range .hosts }}
+        - {{ . | quote }}
+        {{- end }}
+      secretName: {{ .secretName }}
+    {{- end }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ .path }}
+            {{- if and .pathType (semverCompare ">=1.18-0" $.Capabilities.KubeVersion.GitVersion) }}
+            pathType: {{ .pathType }}
+            {{- end }}
+            backend:
+              {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+              service:
+                name: {{ $fullName }}
+                port:
+                  number: {{ $svcPort }}
+              {{- else }}
+              serviceName: {{ $fullName }}
+              servicePort: {{ $svcPort }}
+              {{- end }}
+          {{- end }}
+    {{- end }}
+  {{- end }}
+{{- end }}

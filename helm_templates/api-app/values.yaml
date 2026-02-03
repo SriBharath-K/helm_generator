@@ -1,0 +1,38 @@
+replicaCount: 1
+
+debug:
+  proxy_enable: false
+  proxy_server: 'shared-proxy.xxxxx.io:8080'
+
+app:
+  environment: 'xxxx-dev'
+  domain: 'xxxxxx.io'
+  type: 'api'
+
+#secretProviderRef:
+#  clinetID: e18db322-bc94-4e7e-b497-5276faff1aa6
+#  tenantID: d7758e8f-1df3-489f-86b5-a2254f55f9cc
+#  vaultName: xxxxxvault
+#  secretNames:
+#    - xxxxx-da-sec-postgres-db-user-aad
+#   - xxxxx-da-sec-aws-secret-key-id
+#    - xxxxx-da-sec-aws-access-key-id
+#  nameSpace: da
+
+image:
+  repository: xxxxx.azurecr.io/xxxxacr/xxxxx-api-service
+  pullPolicy: Always
+  tag: "202512301410"
+
+imagePullSecrets: 
+ - name: acr-secret
+
+pod:
+  containerPort: 8080
+  healthcheck:
+    enabled: false
+    path: '/health'
+
+service:
+  type: ClusterIP
+  port: 80
